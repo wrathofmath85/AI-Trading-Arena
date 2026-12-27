@@ -1,0 +1,9 @@
+t,bot,side,coin,qty,price,usd,fee,pnl,why
+1798388611,momentum,BUY,BTC,0.00667595,49930.4928,333.33,3.0,,"BTC trend +2.6%, ETH trend +2.2%, SOL trend +1.1%"
+1798388611,momentum,BUY,ETH,0.20859034,1598.0286,333.33,3.0,,"BTC trend +2.6%, ETH trend +2.2%, SOL trend +1.1%"
+1798388611,momentum,BUY,SOL,5.33835175,60.7704,324.41,2.92,,"BTC trend +2.6%, ETH trend +2.2%, SOL trend +1.1%"
+1798388611,gpt,BUY,ETH,0.1251542,1598.0286,200.0,1.8,,"Positive weekly momentum favors a measured BTC/ETH allocation, while cash limits risk and avoids weaker SOL momentum."
+1798388611,gpt,BUY,BTC,0.00801114,49930.4928,400.0,3.6,,"Positive weekly momentum favors a measured BTC/ETH allocation, while cash limits risk and avoids weaker SOL momentum."
+1798388611,hold,BUY,BTC,0.00667595,49930.4928,333.33,3.0,,Bought equal amounts at the start and never sells
+1798388611,hold,BUY,ETH,0.20859034,1598.0286,333.33,3.0,,Bought equal amounts at the start and never sells
+1798388611,hold,BUY,SOL,5.33835175,60.7704,324.41,2.92,,Bought equal amounts at the start and never sells
