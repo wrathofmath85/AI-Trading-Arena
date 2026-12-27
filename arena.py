@@ -266,6 +266,11 @@ def save(path, obj):
 
 def trade():
     now = int(time.time())
+    if not STATE.exists():
+        missing = [AI[n][0] for n in AI if not os.environ.get(AI[n][0], "").strip()]
+        if missing:
+            print(f"The contest has not started. Waiting for these GitHub secrets: {', '.join(missing)}")
+            return
     this_hour = now - now % HOUR
     hours = list(range(this_hour - 299 * HOUR, this_hour + 1, HOUR))
     closes, prices = {}, {}
@@ -281,8 +286,8 @@ def trade():
         if len(closes[c]) < 250:
             raise SystemExit(f"Not enough {c} price history, so nobody trades this round.")
     state = json.loads(STATE.read_text()) if STATE.exists() else new_state(now)
-    if set(state["config"]["coins"]) != set(CFG["coins"]):
-        raise SystemExit("The coin list changed. Run a reset first.")
+    if set(state["config"]["coins"]) != set(CFG["coins"]) or state["order"] != [n for n, _ in BOTS]:
+        raise SystemExit("The coins or bots changed. Run a reset first.")
     state["config"] = CFG
     log = play(state, closes, prices, now)
     save(STATE, state)
