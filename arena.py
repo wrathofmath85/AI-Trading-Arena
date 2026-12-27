@@ -1,15 +1,17 @@
-"""AI Trading Arena: three bots, fake money, real prices.
+"""AI Trading Arena: five bots, fake money, real prices.
 
 This program cannot place real trades. It only reads public prices and writes
 to files in the data/ folder.
 
   python arena.py trade              one round for every bot (GitHub runs this hourly)
-  python arena.py backtest --days 365   replay the bots over past prices
+  python arena.py backtest --days 365   replay the math bots over past prices
   python arena.py reset              wipe results and start over
 """
 import argparse
 import csv
 import json
+import math
+import os
 import statistics
 import time
 import urllib.error
@@ -25,15 +27,19 @@ BACKTEST = DATA / "backtest.json"
 CFG = json.loads((ROOT / "config.json").read_text())
 HOUR = 3600
 
-BOTS = [("momentum", "Momentum"), ("reversion", "Mean Reversion"), ("hold", "Buy and Hold")]
+BOTS = [("momentum", "Momentum"), ("reversion", "Mean Reversion"), ("gpt", "GPT"),
+        ("grok", "Grok"), ("hold", "Buy and Hold")]
+AI = {"gpt": ("OPENAI_API_KEY", "https://api.openai.com/v1/chat/completions", "gpt_model"),
+      "grok": ("XAI_API_KEY", "https://api.x.ai/v1/chat/completions", "grok_model")}
 
 
 # ---------- market data ----------
-def http_json(url, tries=3, timeout=30):
-    req = urllib.request.Request(url, headers={"User-Agent": "ai-trading-arena"})
+def http_json(url, body=None, headers=None, tries=3, timeout=90):
+    data = json.dumps(body).encode() if body is not None else None
+    h = {"User-Agent": "ai-trading-arena", "Content-Type": "application/json", **(headers or {})}
     for attempt in range(tries):
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, data, h), timeout=timeout) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
@@ -76,7 +82,7 @@ def fill_gaps(candles, hours):
 # ---------- the simulated broker ----------
 def new_bot():
     return {"cash": float(CFG["starting_cash"]), "positions": {}, "trades": 0, "closed": 0, "wins": 0,
-            "fees": 0.0, "status": "waiting", "note": "Has not run yet", "trade_times": []}
+            "fees": 0.0, "status": "waiting", "note": "Has not run yet", "last_decision": 0, "trade_times": []}
 
 
 def equity(bot, prices):
@@ -168,8 +174,51 @@ def reversion(closes, held):
     return target, ", ".join(notes)
 
 
+def clean_weights(raw):
+    """Risk limits. Whatever an AI replies, it cannot get past these."""
+    if not isinstance(raw, dict):
+        raise ValueError("reply had no weights")
+    out = {}
+    for c in CFG["coins"]:
+        w = float(raw.get(c, 0))
+        if not math.isfinite(w):
+            raise ValueError("reply had a weight that is not a number")
+        out[c] = min(max(w, 0.0), CFG["max_weight_per_coin"])
+    total = sum(out.values())
+    return {c: w / total for c, w in out.items()} if total > 1 else out
+
+
+def ask_ai(name, key, closes, bot, prices):
+    _, url, model = AI[name]
+    market = {}
+    for c, xs in closes.items():
+        rets = [b / a - 1 for a, b in zip(xs[-168:], xs[-167:])]
+        market[c] = {"price": round(xs[-1], 2),
+                     "return_pct": {f"{h}h": round(100 * (xs[-1] / xs[-1 - h] - 1), 2) for h in (6, 24, 72, 168)},
+                     "daily_volatility_pct": round(100 * statistics.pstdev(rets) * math.sqrt(24), 2),
+                     "pct_below_10d_high": round(100 * (1 - xs[-1] / max(xs[-240:])), 2),
+                     "last_24_hourly_closes": [round(x, 2) for x in xs[-24:]]}
+    system = (
+        "You manage a simulated crypto portfolio in a paper-trading contest. No real money is involved. "
+        "Goal: highest risk-adjusted return after costs over 90 days. "
+        f"Every trade costs about {CFG['fee_rate'] + CFG['slippage_rate']:.2%} each way, so trade only when the "
+        "expected gain clearly beats the cost; keeping current weights is often best. Long only. "
+        f"At most {CFG['max_weight_per_coin']:.0%} per coin; weights sum to at most 1 and the rest stays in cash. "
+        'Reply with JSON only: {"weights": {' + ", ".join(f'"{c}": 0.0' for c in closes) +
+        '}, "reason": "one short sentence"}')
+    user = {"market": market, "equity_usd": round(equity(bot, prices), 2),
+            "current_weights": {c: round(w, 3) for c, w in weights_of(bot, prices).items()}}
+    reply = http_json(url, {"model": CFG[model], "response_format": {"type": "json_object"},
+                            "messages": [{"role": "system", "content": system},
+                                         {"role": "user", "content": json.dumps(user)}]},
+                      {"Authorization": f"Bearer {key}"})
+    text = reply["choices"][0]["message"]["content"]
+    ans = json.loads(text[text.index("{"):text.rindex("}") + 1])
+    return clean_weights(ans.get("weights")), str(ans.get("reason", ""))[:240]
+
+
 # ---------- one round ----------
-def play(state, closes, prices, now):
+def play(state, closes, prices, now, ask=ask_ai):
     log = []
     for name, _ in BOTS:
         bot = state["bots"][name]
@@ -177,6 +226,21 @@ def play(state, closes, prices, now):
             bot["status"], bot["note"] = "active", "Bought equal amounts at the start and never sells"
             if not bot["trades"]:
                 log += rebalance(name, bot, {c: 1 / len(prices) for c in prices}, prices, now)
+        elif name in AI:
+            key = os.environ.get(AI[name][0], "").strip()
+            if not key:
+                bot["status"], bot["note"] = "benched", f"Sitting out until {AI[name][0]} is added"
+                continue
+            # 5 minutes of slack, because GitHub's hourly timer drifts.
+            if now - bot["last_decision"] < CFG["ai_every_hours"] * HOUR - 300:
+                continue
+            try:
+                target, bot["note"] = ask(name, key, closes, bot, prices)
+                bot["status"], bot["last_decision"] = "active", now
+                log += rebalance(name, bot, target, prices, now)
+            except Exception as e:  # one bot's bad reply must not stop the others
+                bot["status"] = "error"
+                bot["note"] = f"No decision, kept its positions. {type(e).__name__}: {e}".replace(key, "***")[:240]
         else:
             rule = momentum if name == "momentum" else reversion
             target, bot["note"] = rule(closes, bot["positions"])
