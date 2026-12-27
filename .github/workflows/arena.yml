@@ -1,0 +1,43 @@
+name: Trading Arena
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to run
+        type: choice
+        options: [trade, backtest, reset]
+        default: trade
+      days:
+        description: Days of history (backtest only)
+        default: "365"
+permissions:
+  contents: write
+concurrency:
+  group: arena
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the arena
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          ACTION: ${{ inputs.action || 'trade' }}
+          DAYS: ${{ inputs.days || '365' }}
+        run: python arena.py "$ACTION" --days "$DAYS"
+      - name: Save results
+        run: |
+          git config user.name "arena-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data
+          git diff --cached --quiet && exit 0
+          git commit -m "Arena update"
+          git pull --rebase
+          git push

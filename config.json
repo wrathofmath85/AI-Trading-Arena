@@ -1,0 +1,15 @@
+{
+  "coins": ["BTC", "ETH", "SOL"],
+  "starting_cash": 1000,
+  "fee_rate": 0.009,
+  "slippage_rate": 0.0005,
+  "max_weight_per_coin": 0.4,
+  "min_trade_usd": 25,
+  "rebalance_band": 0.10,
+  "max_trades_per_day": 6,
+  "ai_every_hours": 6,
+  "momentum": {"fast_hours": 48, "slow_hours": 168, "band": 0.01},
+  "mean_reversion": {"window_hours": 72, "enter_z": -2.0, "exit_z": 0.0},
+  "gpt_model": "gpt-6-luna",
+  "grok_model": "grok-4.3"
+}

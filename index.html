@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Trading Arena</title>
+<style>
+:root{color-scheme:light;--bg:#f5f6f7;--card:#fff;--ink:#191919;--mut:#666;--line:#e3e4e6;--up:#006c10;--down:#b92526;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#6a4ce2;--s5:#777}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101112;--card:#191919;--ink:#efefef;--mut:#9c9c9c;--line:#313234;--up:#3fc653;--down:#f07f80;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#9887ef;--s5:#8d8d8d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:auto;padding:20px 16px 48px}h1{font-size:26px;margin:0;letter-spacing:-.02em}h2{font-size:17px;margin:0 0 12px}
+.mut{color:var(--mut);font-size:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
+#banner{background:#fbb315;color:#191919;font-weight:600;font-size:14px;padding:9px 16px;text-align:center}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.tiles b{display:block;font-size:24px;letter-spacing:-.02em}
+.bot{display:grid;grid-template-columns:12px 1fr auto;gap:2px 10px;padding:12px 0;border-top:1px solid var(--line)}.bot:first-child{border:0;padding-top:0}.bot:last-child{padding-bottom:0}
+.dot{width:12px;height:4px;border-radius:2px;margin-top:10px}.val{font-weight:650;text-align:right;font-variant-numeric:tabular-nums}.bot .mut{grid-column:2/4;overflow-wrap:anywhere}
+.up{color:var(--up)}.down{color:var(--down)}.tag{font-size:12px;border:1px solid var(--line);border-radius:9px;padding:1px 7px;color:var(--mut);margin-left:6px;font-weight:400}
+.chart{position:relative}.chart svg{display:block;width:100%;touch-action:pan-y}.tip{position:absolute;top:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;white-space:nowrap}
+.tip div{display:flex;gap:8px;align-items:center}.tip i,.leg i{width:12px;height:4px;border-radius:2px;display:inline-block}.tip span{margin-left:auto;font-variant-numeric:tabular-nums}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-bottom:8px}.leg i{margin-right:5px;vertical-align:middle}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px 6px;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-weight:500;border:0}th:first-child,td:first-child{text-align:left}td.why{white-space:normal;min-width:190px;text-align:left}
+@media(max-width:480px){.tiles b{font-size:19px}.tiles{gap:8px}}
+</style></head><body><div id="banner" hidden></div><main>
+<h1>AI Trading Arena</h1><div class="mut" id="sub">Loading…</div><div id="app"></div>
+<p class="mut" id="foot">Simulated trades at real Coinbase prices. No real money. Not financial advice.</p></main>
+<script>
+const COLOR={momentum:'--s1',reversion:'--s2',gpt:'--s3',grok:'--s4',hold:'--s5'};
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const usd=(x,d=2)=>(x<0?'−$':'$')+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=x=>(x<0?'−':'+')+Math.abs(x*100).toFixed(1)+'%',cls=x=>x<0?'down':'up';
+const when=t=>new Date(t*1e3).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),day=t=>new Date(t*1e3).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+async function load(name){
+  if(window.ARENA_DEMO)return window.ARENA_DEMO[name]||null;
+  const urls=['data/'+name+'.json?t='+Date.now()],m=location.hostname.match(/^(.+)\.github\.io$/),repo=location.pathname.split('/')[1];
+  // Reading straight from the repo skips waiting for GitHub Pages to rebuild.
+  if(m&&repo)urls.unshift(`https://raw.githubusercontent.com/${m[1]}/${repo}/HEAD/data/${name}.json?t=${Date.now()}`);
+  for(const u of urls)try{const r=await fetch(u,{cache:'no-store'});if(r.ok)return await r.json()}catch(e){}
+  return null}
+function stats(h,i,start){
+  let peak=start,dd=0;const daily=new Map([[-1,start]]);
+  for(const r of h){peak=Math.max(peak,r[i]);dd=Math.max(dd,1-r[i]/peak);daily.set(Math.floor(r[0]/86400),r[i])}
+  const v=[...daily.values()].slice(1),ret=v.slice(1).map((x,k)=>x/v[k]-1),n=ret.length;let sharpe=null,se=null;
+  if(n>=14){const m=ret.reduce((a,b)=>a+b)/n,sd=Math.sqrt(ret.reduce((a,b)=>a+(b-m)**2,0)/(n-1));
+    if(sd>0){const s=m/sd;sharpe=s*Math.sqrt(365);se=Math.sqrt((1+s*s/2)/n)*Math.sqrt(365)}}
+  return{dd,sharpe,se}}
+function chart(el,d,ids){
+  const col=k=>d.order.indexOf(k)+1,step=Math.max(1,Math.ceil(d.history.length/400)),h=d.history.filter((_,i)=>i%step==0||i==d.history.length-1);
+  if(h.length<2){el.innerHTML='<p class="mut">The chart appears after the second round.</p>';return}
+  const W=Math.max(300,el.clientWidth),H=260,L=50,R=10,T=10,B=26,all=h.flatMap(r=>ids.map(k=>r[col(k)]));
+  let lo=Math.min(...all),hi=Math.max(...all);const span=Math.max(hi-lo,10),raw=span/4,mag=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].find(m=>m*mag>=raw)*mag;
+  lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi==lo)hi+=st;
+  const t0=h[0][0],t1=h[h.length-1][0],X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);let s='';
+  for(let v=lo;v<=hi+st/2;v+=st)s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${usd(v,0)}</text>`;
+  s+=`<text x="${L}" y="${H-6}">${day(t0)}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${day(t1)}</text>`;
+  for(const k of ids)s+=`<path fill="none" stroke="var(${COLOR[k]})" stroke-width="2" stroke-linejoin="round" ${k=='hold'?'stroke-dasharray="5 4"':''} d="M${h.map(r=>X(r[0]).toFixed(1)+' '+Y(r[col(k)]).toFixed(1)).join('L')}"/>`;
+  el.innerHTML=`<div class="leg">${ids.map(k=>`<span><i style="background:var(${COLOR[k]})"></i>${esc(d.names[k])}</span>`).join('')}</div><div class="chart"><svg viewBox="0 0 ${W} ${H}" height="${H}" font-size="12" fill="var(--mut)" role="img" aria-label="Portfolio value over time; the table below lists final values">${s}<line class="x" y1="${T}" y2="${H-B}" stroke="var(--mut)" visibility="hidden"/></svg><div class="tip" hidden></div></div>`;
+  const svg=el.querySelector('svg'),tip=el.querySelector('.tip'),x=el.querySelector('.x');
+  svg.onpointermove=svg.onpointerdown=e=>{const b=svg.getBoundingClientRect(),t=t0+((e.clientX-b.left)*W/b.width-L)/(W-L-R)*(t1-t0);
+    const r=h.reduce((a,c)=>Math.abs(c[0]-t)<Math.abs(a[0]-t)?c:a),px=X(r[0]);x.setAttribute('x1',px);x.setAttribute('x2',px);x.setAttribute('visibility','visible');
+    tip.hidden=false;tip.innerHTML=`<b>${when(r[0])}</b>`+[...ids].sort((a,c)=>r[col(c)]-r[col(a)]).map(k=>`<div><i style="background:var(${COLOR[k]})"></i>${esc(d.names[k])}<span>${usd(r[col(k)])}</span></div>`).join('');
+    const sx=px*b.width/W;tip.style.left=(sx>b.width/2?Math.max(0,sx-tip.offsetWidth-12):sx+12)+'px'};
+  svg.onpointerleave=()=>{tip.hidden=true;x.setAttribute('visibility','hidden')}}
+function table(d,ids,start){
+  const last=d.history[d.history.length-1],i=k=>d.order.indexOf(k)+1;
+  return`<div class="scroll"><table><tr><th>Bot</th><th>Value</th><th>Return</th><th>Max drop</th><th>Sharpe</th><th>Win rate</th><th>Trades</th><th>Fees</th></tr>`+[...ids].sort((a,b)=>last[i(b)]-last[i(a)]).map(k=>{
+    const v=last[i(k)],s=stats(d.history,i(k),start),b=d.bots[k];
+    return`<tr><td>${esc(d.names[k])}</td><td>${usd(v)}</td><td class="${cls(v/start-1)}">${pct(v/start-1)}</td><td>${(s.dd*100).toFixed(1)}%</td><td>${s.sharpe==null?'n/a':s.sharpe.toFixed(1)+' ± '+(1.96*s.se).toFixed(1)}</td><td>${b.closed?Math.round(100*b.wins/b.closed)+'%':'n/a'}</td><td>${b.trades}</td><td>${usd(b.fees)}</td></tr>`}).join('')+'</table></div>'}
+const NOTE='<p class="mut" style="margin:12px 0 0">Sharpe is annualized from daily returns, with a rough 95% range. It shows after 15 days. If the ranges overlap, luck could explain the ranking.</p>';
+function render(d,bt){
+  const app=$('app');let html='';
+  if(d&&d.history.length){
+    const start=d.config.starting_cash,last=d.history[d.history.length-1],i=k=>d.order.indexOf(k)+1,live=d.order.filter(k=>d.bots[k].status!='benched'||d.bots[k].trades),tot=live.reduce((a,k)=>a+last[i(k)],0),base=start*live.length,late=Date.now()/1e3-d.updated>3*3600&&!window.ARENA_DEMO;
+    $('sub').textContent=`Day ${Math.floor((d.updated-d.started)/86400)+1} · updated ${when(d.updated)}`+(late?' · running late, check the Actions tab':'');
+    html+=`<div class="card tiles"><div><span class="mut">Total value</span><b>${usd(tot,0)}</b><span class="${cls(tot/base-1)}">${pct(tot/base-1)}</span></div><div><span class="mut">Trades</span><b>${live.reduce((a,k)=>a+d.bots[k].trades,0)}</b></div><div><span class="mut">Fees paid</span><b>${usd(live.reduce((a,k)=>a+d.bots[k].fees,0),0)}</b></div></div><div class="card"><h2>The race</h2><div id="c1"></div></div><div class="card"><h2>Leaderboard</h2>`;
+    const rank=[...live].sort((a,b)=>last[i(b)]-last[i(a)]).concat(d.order.filter(k=>!live.includes(k)));
+    html+=rank.map((k,n)=>{const b=d.bots[k],v=last[i(k)],r=v/start-1,on=live.includes(k),pos=Object.entries(b.positions).map(([c,p])=>`${esc(c)} ${Math.round(100*p.qty*d.prices[c]/v)}%`).join(', ')||'all cash';
+      return`<div class="bot"><i class="dot" style="background:var(${COLOR[k]})"></i><div><b>${on?n+1+'. ':''}${esc(d.names[k])}</b>${b.status!='active'?`<span class="tag">${esc(b.status)}</span>`:''}</div><div class="val">${on?`${usd(v)} <span class="${cls(r)}">${pct(r)}</span>`:''}</div><div class="mut">${on?`Holding ${pos}. `:''}${esc(b.note)}</div></div>`}).join('')+'</div>';
+    html+=`<div class="card"><h2>The stats</h2>${table(d,live,start)}${NOTE}</div><div class="card"><h2>Recent trades</h2>`+(d.trades.length?`<div class="scroll"><table><tr><th>Time</th><th>Bot</th><th>Trade</th><th>Amount</th><th>Profit</th><th style="text-align:left">Why</th></tr>${d.trades.slice(-15).reverse().map(t=>`<tr><td>${when(t.t)}</td><td>${esc(d.names[t.bot])}</td><td>${t.side=='BUY'?'Buy':'Sell'} ${esc(t.coin)}</td><td>${usd(t.usd)}</td><td class="${t.pnl==null?'':cls(t.pnl)}">${t.pnl==null?'':usd(t.pnl)}</td><td class="why">${esc(t.why)}</td></tr>`).join('')}</table></div>`:'<p class="mut">No trades yet.</p>')+'</div>';
+  }else $('sub').textContent='Waiting for the first round. Run the Trading Arena workflow in the Actions tab.';
+  if(bt)html+=`<div class="card"><h2>Backtest</h2><p class="mut">Math bots only, ${day(bt.history[0][0])}, ${new Date(bt.history[0][0]*1e3).getFullYear()} to ${day(bt.history[bt.history.length-1][0])}, ${new Date(bt.history[bt.history.length-1][0]*1e3).getFullYear()}, replayed on past prices with fees.</p><div id="c2"></div>${table(bt,bt.order,bt.config.starting_cash)}</div>`;
+  app.innerHTML=html;
+  const draw=()=>{if($('c1'))chart($('c1'),d,d.order.filter(k=>d.bots[k].status!='benched'||d.bots[k].trades));if($('c2'))chart($('c2'),bt,bt.order)};draw();let w=innerWidth;onresize=()=>{if(innerWidth!=w){w=innerWidth;draw()}}}
+if(window.ARENA_DEMO){$('banner').hidden=false;$('banner').textContent='DEMO: made-up prices and made-up AI picks, not real results';$('foot').textContent='Preview with invented numbers. Not financial advice.'}
+async function go(){const[a,b]=await Promise.all([load('state'),load('backtest')]);render(a,b)}
+go();if(!window.ARENA_DEMO)setInterval(go,300000);
+</script></body></html>
