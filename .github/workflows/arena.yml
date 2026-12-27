@@ -27,8 +27,6 @@ jobs:
           python-version: "3.12"
       - name: Run the arena
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
           ACTION: ${{ inputs.action || 'trade' }}
           DAYS: ${{ inputs.days || '365' }}
         run: python arena.py "$ACTION" --days "$DAYS"

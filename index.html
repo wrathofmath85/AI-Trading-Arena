@@ -21,7 +21,7 @@ main{max-width:860px;margin:auto;padding:20px 16px 48px}h1{font-size:26px;margin
 <h1>AI Trading Arena</h1><div class="mut" id="sub">Loading…</div><div id="app"></div>
 <p class="mut" id="foot">Simulated trades at real Coinbase prices. No real money. Not financial advice.</p></main>
 <script>
-const COLOR={momentum:'--s1',reversion:'--s2',gpt:'--s3',grok:'--s4',hold:'--s5'};
+const COLOR={momentum:'--s1',reversion:'--s2',hold:'--s5'};
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const usd=(x,d=2)=>(x<0?'−$':'$')+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const pct=x=>(x<0?'−':'+')+Math.abs(x*100).toFixed(1)+'%',cls=x=>x<0?'down':'up';
@@ -74,10 +74,10 @@ function render(d,bt){
       return`<div class="bot"><i class="dot" style="background:var(${COLOR[k]})"></i><div><b>${on?n+1+'. ':''}${esc(d.names[k])}</b>${b.status!='active'?`<span class="tag">${esc(b.status)}</span>`:''}</div><div class="val">${on?`${usd(v)} <span class="${cls(r)}">${pct(r)}</span>`:''}</div><div class="mut">${on?`Holding ${pos}. `:''}${esc(b.note)}</div></div>`}).join('')+'</div>';
     html+=`<div class="card"><h2>The stats</h2>${table(d,live,start)}${NOTE}</div><div class="card"><h2>Recent trades</h2>`+(d.trades.length?`<div class="scroll"><table><tr><th>Time</th><th>Bot</th><th>Trade</th><th>Amount</th><th>Profit</th><th style="text-align:left">Why</th></tr>${d.trades.slice(-15).reverse().map(t=>`<tr><td>${when(t.t)}</td><td>${esc(d.names[t.bot])}</td><td>${t.side=='BUY'?'Buy':'Sell'} ${esc(t.coin)}</td><td>${usd(t.usd)}</td><td class="${t.pnl==null?'':cls(t.pnl)}">${t.pnl==null?'':usd(t.pnl)}</td><td class="why">${esc(t.why)}</td></tr>`).join('')}</table></div>`:'<p class="mut">No trades yet.</p>')+'</div>';
   }else $('sub').textContent='Waiting for the first round. Run the Trading Arena workflow in the Actions tab.';
-  if(bt)html+=`<div class="card"><h2>Backtest</h2><p class="mut">Math bots only, ${day(bt.history[0][0])}, ${new Date(bt.history[0][0]*1e3).getFullYear()} to ${day(bt.history[bt.history.length-1][0])}, ${new Date(bt.history[bt.history.length-1][0]*1e3).getFullYear()}, replayed on past prices with fees.</p><div id="c2"></div>${table(bt,bt.order,bt.config.starting_cash)}</div>`;
+  if(bt)html+=`<div class="card"><h2>Backtest</h2><p class="mut">${day(bt.history[0][0])}, ${new Date(bt.history[0][0]*1e3).getFullYear()} to ${day(bt.history[bt.history.length-1][0])}, ${new Date(bt.history[bt.history.length-1][0]*1e3).getFullYear()}, replayed on past prices with fees.</p><div id="c2"></div>${table(bt,bt.order,bt.config.starting_cash)}</div>`;
   app.innerHTML=html;
   const draw=()=>{if($('c1'))chart($('c1'),d,d.order.filter(k=>d.bots[k].status!='benched'||d.bots[k].trades));if($('c2'))chart($('c2'),bt,bt.order)};draw();let w=innerWidth;onresize=()=>{if(innerWidth!=w){w=innerWidth;draw()}}}
-if(window.ARENA_DEMO){$('banner').hidden=false;$('banner').textContent='DEMO: made-up prices and made-up AI picks, not real results';$('foot').textContent='Preview with invented numbers. Not financial advice.'}
+if(window.ARENA_DEMO){$('banner').hidden=false;$('banner').textContent='DEMO: made-up prices, not real results';$('foot').textContent='Preview with invented numbers. Not financial advice.'}
 async function go(){const[a,b]=await Promise.all([load('state'),load('backtest')]);render(a,b)}
 go();if(!window.ARENA_DEMO)setInterval(go,300000);
 </script></body></html>
