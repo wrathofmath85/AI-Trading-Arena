@@ -1,0 +1,7 @@
+t,bot,side,coin,qty,price,usd,fee,pnl,why
+1798388110,momentum,BUY,BTC,0.00666968,49977.4162,333.33,3.0,,"BTC trend +2.6%, ETH trend +2.2%, SOL trend +1.1%"
+1798388110,momentum,BUY,ETH,0.20849244,1598.779,333.33,3.0,,"BTC trend +2.6%, ETH trend +2.2%, SOL trend +1.1%"
+1798388110,momentum,BUY,SOL,5.33308364,60.8304,324.41,2.92,,"BTC trend +2.6%, ETH trend +2.2%, SOL trend +1.1%"
+1798388110,hold,BUY,BTC,0.00666968,49977.4162,333.33,3.0,,Bought equal amounts at the start and never sells
+1798388110,hold,BUY,ETH,0.20849244,1598.779,333.33,3.0,,Bought equal amounts at the start and never sells
+1798388110,hold,BUY,SOL,5.33308364,60.8304,324.41,2.92,,Bought equal amounts at the start and never sells
