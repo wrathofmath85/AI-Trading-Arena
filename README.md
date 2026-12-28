@@ -14,7 +14,7 @@ Five bots each start with $1,000 of fake money and trade BTC, ETH and SOL at rea
 1. Put these files in a **public** repo. The workflow must sit at `.github/workflows/arena.yml`.
 2. **Settings > Pages**: deploy from a branch, `main`, `/ (root)`.
 3. **AI bots:** under **Settings > Secrets and variables > Actions**, add `OPENAI_API_KEY` and `XAI_API_KEY`. Never put a key in a file. Set a monthly spending limit with each provider. The contest waits until both keys are in, so all five bots start together.
-4. **Actions > Trading Arena > Run workflow**: run `backtest`, then `trade`. After that it runs hourly.
+4. **Actions > Trading Arena > Run workflow**: run `backtest`, then `trade`. After that it runs by itself.
 
 ## Rules every bot follows
 
@@ -33,6 +33,6 @@ Change any of these in `config.json`, then run `reset` so results stay comparabl
 
 ## Good to know
 
-- GitHub's timer often runs late and sometimes skips an hour.
+- The timer is set to hourly, but GitHub often skips runs. Expect a round every few hours. The page warns you after 12 hours without one.
 - GPT and Grok are left out of the backtest. They may already know how past prices turned out.
 - 90 days is too short to tell skill from luck. Check the ranges next to each Sharpe ratio.

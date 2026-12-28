@@ -66,8 +66,8 @@ const NOTE='<p class="mut" style="margin:12px 0 0">Sharpe is annualized from dai
 function render(d,bt){
   const app=$('app');let html='';
   if(d&&d.history.length){
-    const start=d.config.starting_cash,last=d.history[d.history.length-1],i=k=>d.order.indexOf(k)+1,live=d.order.filter(k=>d.bots[k].status!='benched'||d.bots[k].trades),tot=live.reduce((a,k)=>a+last[i(k)],0),base=start*live.length,late=Date.now()/1e3-d.updated>3*3600&&!window.ARENA_DEMO;
-    $('sub').textContent=`Day ${Math.floor((d.updated-d.started)/86400)+1} · updated ${when(d.updated)}`+(late?' · running late, check the Actions tab':'');
+    const start=d.config.starting_cash,last=d.history[d.history.length-1],i=k=>d.order.indexOf(k)+1,live=d.order.filter(k=>d.bots[k].status!='benched'||d.bots[k].trades),tot=live.reduce((a,k)=>a+last[i(k)],0),base=start*live.length,late=Date.now()/1e3-d.updated>12*3600&&!window.ARENA_DEMO;
+    $('sub').textContent=`Day ${Math.floor((d.updated-d.started)/86400)+1} · updated ${when(d.updated)}`+(late?' · no update in over 12 hours, something may be wrong':'');
     html+=`<div class="card tiles"><div><span class="mut">Total value</span><b>${usd(tot,0)}</b><span class="${cls(tot/base-1)}">${pct(tot/base-1)}</span></div><div><span class="mut">Trades</span><b>${live.reduce((a,k)=>a+d.bots[k].trades,0)}</b></div><div><span class="mut">Fees paid</span><b>${usd(live.reduce((a,k)=>a+d.bots[k].fees,0),0)}</b></div></div><div class="card"><h2>The race</h2><div id="c1"></div></div><div class="card"><h2>Leaderboard</h2>`;
     const rank=[...live].sort((a,b)=>last[i(b)]-last[i(a)]).concat(d.order.filter(k=>!live.includes(k)));
     html+=rank.map((k,n)=>{const b=d.bots[k],v=last[i(k)],r=v/start-1,on=live.includes(k),pos=Object.entries(b.positions).map(([c,p])=>`${esc(c)} ${Math.round(100*p.qty*d.prices[c]/v)}%`).join(', ')||'all cash';
