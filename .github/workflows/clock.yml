@@ -1,0 +1,29 @@
+# Starts a Trading Arena round every hour at :23. GitHub's own hourly timer skips
+# too many runs, so this stays on for 5 rounds and then starts its replacement.
+# To stop it: Actions > Arena Clock > "..." > Disable workflow, then cancel the running one.
+name: Arena Clock
+on:
+  schedule:
+    - cron: "41 */2 * * *" # backup, in case the chain ever breaks
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/clock.yml]
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: clock
+jobs:
+  clock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start a round every hour
+        run: bash clock.sh
+      - name: Start the next clock
+        run: gh workflow run clock.yml

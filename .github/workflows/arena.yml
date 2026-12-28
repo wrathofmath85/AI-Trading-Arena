@@ -1,7 +1,5 @@
 name: Trading Arena
 on:
-  schedule:
-    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       action:

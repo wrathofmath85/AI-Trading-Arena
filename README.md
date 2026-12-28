@@ -33,6 +33,7 @@ Change any of these in `config.json`, then run `reset` so results stay comparabl
 
 ## Good to know
 
-- The timer is set to hourly, but GitHub often skips runs. Expect a round every few hours. The page warns you after 12 hours without one.
+- The Arena Clock workflow starts a round every hour. It should always show as running in the Actions tab. To stop the contest, disable it there and cancel the running one.
+- The page warns you after 12 hours without a round.
 - GPT and Grok are left out of the backtest. They may already know how past prices turned out.
 - 90 days is too short to tell skill from luck. Check the ranges next to each Sharpe ratio.
