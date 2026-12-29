@@ -9,3 +9,4 @@ t,bot,side,coin,qty,price,usd,fee,pnl,why
 1798388611,hold,BUY,SOL,5.33835175,60.7704,324.41,2.92,,Bought equal amounts at the start and never sells
 1798441441,reversion,BUY,BTC,0.00689053,48375.5957,333.33,3.0,,"BTC z=-2.4, ETH z=-2.3, SOL z=-1.9"
 1798441441,reversion,BUY,ETH,0.21523373,1548.704,333.33,3.0,,"BTC z=-2.4, ETH z=-2.3, SOL z=-1.9"
+1798503790,reversion,SELL,ETH,0.21523373,1571.134,338.16,3.04,-1.22,"BTC z=-0.3, ETH z=+0.2, SOL z=+0.4"
