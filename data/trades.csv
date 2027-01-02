@@ -12,3 +12,6 @@ t,bot,side,coin,qty,price,usd,fee,pnl,why
 1798503790,reversion,SELL,ETH,0.21523373,1571.134,338.16,3.04,-1.22,"BTC z=-0.3, ETH z=+0.2, SOL z=+0.4"
 1798521792,reversion,SELL,BTC,0.00689053,49060.4775,338.05,3.04,-1.32,"BTC z=+0.1, ETH z=+0.5, SOL z=+0.5"
 1798849388,reversion,BUY,BTC,0.00709327,46873.6151,332.49,2.99,,"BTC z=-2.0, ETH z=-1.6, SOL z=-1.9"
+1798852987,reversion,BUY,ETH,0.2151633,1540.87,331.54,2.98,,"BTC z=-2.5, ETH z=-2.0, SOL z=-3.0"
+1798852987,reversion,BUY,SOL,5.61690126,57.7789,324.54,2.92,,"BTC z=-2.5, ETH z=-2.0, SOL z=-3.0"
+1798852987,gpt,SELL,BTC,0.00287712,46870.9528,134.85,1.21,-11.31,"Recent sharp, broad-based selling raises near-term risk, so I’m trimming exposure and holding more cash despite the transaction cost."
